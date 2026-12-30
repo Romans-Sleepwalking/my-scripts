@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Update everything: apt packages and Flatpaks, then clean up
+set -euo pipefail
+
+sudo apt update
+sudo apt full-upgrade -y
+flatpak update -y
+sudo apt autoremove -y

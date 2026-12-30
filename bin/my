@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# my - run any script in the scripts/ folder by name.
+set -euo pipefail
+
+root="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
+scripts="$root/scripts"
+
+names() {
+  local f
+  for f in "$scripts"/*; do
+    if [[ -f $f ]]; then echo "${f##*/}"; fi
+  done
+}
+
+list() {
+  local name
+  echo "Usage: my <script> [args...]"
+  echo "       my edit <script>    create or change a script"
+  echo
+  echo "Scripts:"
+  while read -r name; do
+    # The description is the first comment line after the shebang.
+    printf '  %-20s %s\n' "$name" "$(sed -n '2,$s/^# *//p' "$scripts/$name" | head -n 1)"
+  done < <(names)
+}
+
+edit() {
+  local name="${1:-}"
+  if [[ ! $name =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ || $name == edit ]]; then
+    echo "Usage: my edit <script>   (letters, digits, - and _; 'edit' is reserved)" >&2
+    exit 1
+  fi
+  local file="$scripts/$name"
+  if [[ ! -e $file ]]; then
+    printf '#!/usr/bin/env bash\n# Describe what this does\nset -euo pipefail\n\n' > "$file"
+    chmod +x "$file"
+  fi
+  # Unquoted so that an EDITOR with arguments, such as "code --wait", works.
+  ${EDITOR:-nano} "$file"
+}
+
+case "${1:-}" in
+  "" | -h | --help) list ;;
+  --names) names ;;
+  edit) edit "${2:-}" ;;
+  *)
+    if [[ $1 == */* || ! -f $scripts/$1 ]]; then
+      echo "my: no script called '$1'. Run 'my' to see them all." >&2
+      exit 1
+    fi
+    name="$1"
+    shift
+    exec "$scripts/$name" "$@"
+    ;;
+esac
